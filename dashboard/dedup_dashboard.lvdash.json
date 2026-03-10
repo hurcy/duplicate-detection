@@ -1,166 +1,194 @@
 {
   "datasets": [
     {
-      "name": "a1b2c3d4",
-      "displayName": "Duplicate Candidates Total Count",
+      "name": "ds_impact",
+      "displayName": "Duplicate Impact (Unified)",
       "queryLines": [
-        "SELECT COUNT(*) AS total_pairs\n",
-        "FROM gold_dup_score_dedup_ops"
-      ]
-    },
-    {
-      "name": "b2c3d4e5",
-      "displayName": "Duplicate Candidates High Count",
-      "queryLines": [
-        "SELECT COUNT(*) AS high_count\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "WHERE recommendation LIKE 'HIGH%'"
-      ]
-    },
-    {
-      "name": "c3d4e5f6",
-      "displayName": "Duplicate Candidates Medium Count",
-      "queryLines": [
-        "SELECT COUNT(*) AS medium_count\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "WHERE recommendation LIKE 'MEDIUM%'"
-      ]
-    },
-    {
-      "name": "d4e5f6a7",
-      "displayName": "Duplicate Score Distribution by Recommendation",
-      "queryLines": [
-        "SELECT recommendation,\n",
-        "       COUNT(*) AS pair_count,\n",
-        "       ROUND(AVG(dup_score), 3) AS avg_score,\n",
-        "       ROUND(MAX(dup_score), 3) AS max_score\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "GROUP BY recommendation\n",
-        "ORDER BY avg_score DESC"
-      ]
-    },
-    {
-      "name": "e5f6a7b8",
-      "displayName": "Top Duplicate Candidates",
-      "queryLines": [
-        "SELECT table_a, table_b, dup_score, recommendation,\n",
-        "       exact_schema_match, col_name_overlap, schema_sim,\n",
-        "       lineage_root_overlap, same_root_sources,\n",
-        "       owner_a, owner_b, col_count_a, col_count_b\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "ORDER BY dup_score DESC\n",
-        "LIMIT 100"
-      ]
-    },
-    {
-      "name": "f6a7b8c9",
-      "displayName": "Score Signal Breakdown",
-      "queryLines": [
-        "SELECT recommendation,\n",
-        "       ROUND(AVG(schema_sim), 3) AS avg_schema_similarity,\n",
-        "       ROUND(AVG(col_name_overlap), 3) AS avg_column_name_overlap,\n",
-        "       ROUND(AVG(lineage_root_overlap), 3) AS avg_lineage_root_overlap,\n",
-        "       SUM(CASE WHEN exact_schema_match THEN 1 ELSE 0 END) AS exact_schema_match_count,\n",
-        "       SUM(CASE WHEN same_root_sources THEN 1 ELSE 0 END) AS same_root_sources_count,\n",
-        "       COUNT(*) AS total_pairs\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "GROUP BY recommendation\n",
-        "ORDER BY avg_schema_similarity DESC"
-      ]
-    },
-    {
-      "name": "a7b8c9d0",
-      "displayName": "Schema Profile Summary",
-      "queryLines": [
-        "SELECT full_table_name, table_catalog, table_schema, table_name,\n",
-        "       column_count, table_type, table_owner\n",
-        "FROM silver_schema_profile_dedup_ops\n",
-        "ORDER BY table_catalog, table_schema, table_name"
-      ]
-    },
-    {
-      "name": "b8c9d0e1",
-      "displayName": "Lineage Root Upstream Groups",
-      "queryLines": [
-        "SELECT table_name,\n",
-        "       concat_ws(', ', root_upstreams) AS root_upstream_tables,\n",
-        "       upstream_roots_hash\n",
-        "FROM silver_lineage_flat_dedup_ops\n",
-        "WHERE upstream_roots_hash IS NOT NULL\n",
-        "ORDER BY upstream_roots_hash, table_name"
-      ]
-    },
-    {
-      "name": "c9d0e1f2",
-      "displayName": "Tables Scanned Count",
-      "queryLines": [
-        "SELECT COUNT(*) AS total_tables\n",
-        "FROM silver_schema_profile_dedup_ops"
-      ]
-    },
-    {
-      "name": "d0e1f2a3",
-      "displayName": "High Recommendation Action Required",
-      "queryLines": [
-        "SELECT table_a, table_b,\n",
-        "       ROUND(dup_score, 3) AS dup_score,\n",
-        "       owner_a, owner_b,\n",
-        "       col_count_a, col_count_b,\n",
-        "       exact_schema_match,\n",
-        "       ROUND(schema_sim, 3) AS schema_sim,\n",
-        "       ROUND(lineage_root_overlap, 3) AS lineage_root_overlap\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "WHERE recommendation LIKE 'HIGH%'\n",
+        "SELECT table_a, table_b, ",
+        "ROUND(dup_score, 3) AS dup_score, ",
+        "ROUND(workload_impact_score, 3) AS workload_impact_score, ",
+        "action_status, recommendation, ",
+        "catalog_a, schema_a, owner_a, ",
+        "catalog_b, schema_b, owner_b, ",
+        "col_count_a, col_count_b, ",
+        "col_count_a + col_count_b AS total_col_count, ",
+        "total_workload_a, total_workload_b, ",
+        "job_count_a + job_count_b AS job_refs, ",
+        "pipeline_count_a + pipeline_count_b AS pipeline_refs, ",
+        "query_count_a + query_count_b AS query_refs, ",
+        "notebook_count_a + notebook_count_b AS notebook_refs, ",
+        "suggested_delete_candidate, total_combined_impact, ",
+        "exact_schema_match, ",
+        "ROUND(schema_sim, 3) AS schema_sim, ",
+        "ROUND(col_name_overlap, 3) AS col_name_overlap, ",
+        "ROUND(lineage_root_overlap, 3) AS lineage_root_overlap, ",
+        "size_bytes_a, size_bytes_b, ",
+        "pair_storage_bytes, ",
+        "delete_candidate_storage_bytes, ",
+        "ROUND(delete_candidate_storage_bytes / 1048576.0, 2) AS delete_candidate_storage_mb, ",
+        "ROUND(pair_storage_bytes / 1048576.0, 2) AS pair_storage_mb, ",
+        "CASE WHEN action_status = 'Safe to Drop' THEN 1 ELSE 0 END AS is_safe_to_drop, ",
+        "CASE WHEN action_status = 'Redirect Queries First' THEN 1 ELSE 0 END AS is_redirect, ",
+        "CASE WHEN action_status = 'Requires Migration' THEN 1 ELSE 0 END AS is_migration ",
+        "FROM hurcy_ws_catalog.default.gold_dup_impact_dedup_ops ",
         "ORDER BY dup_score DESC"
       ]
     },
     {
-      "name": "e1f2a3b4",
-      "displayName": "Duplicate Pairs by Catalog",
+      "name": "ds_workload_refs",
+      "displayName": "Workload References",
       "queryLines": [
-        "SELECT catalog_a,\n",
-        "       catalog_b,\n",
-        "       CASE WHEN catalog_a = catalog_b THEN 'Same Catalog' ELSE 'Cross Catalog' END AS catalog_relation,\n",
-        "       COUNT(*) AS pair_count,\n",
-        "       ROUND(AVG(dup_score), 3) AS avg_score\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "GROUP BY catalog_a, catalog_b\n",
-        "ORDER BY pair_count DESC"
-      ]
-    },
-    {
-      "name": "f2a3b4c5",
-      "displayName": "Score Distribution Histogram",
-      "queryLines": [
-        "SELECT CASE\n",
-        "         WHEN dup_score >= 0.9 THEN '0.9-1.0'\n",
-        "         WHEN dup_score >= 0.8 THEN '0.8-0.9'\n",
-        "         WHEN dup_score >= 0.7 THEN '0.7-0.8'\n",
-        "         WHEN dup_score >= 0.6 THEN '0.6-0.7'\n",
-        "         WHEN dup_score >= 0.5 THEN '0.5-0.6'\n",
-        "         ELSE '< 0.5'\n",
-        "       END AS score_bucket,\n",
-        "       COUNT(*) AS pair_count\n",
-        "FROM gold_dup_score_dedup_ops\n",
-        "GROUP BY score_bucket\n",
-        "ORDER BY score_bucket DESC"
+        "SELECT table_name, job_count, pipeline_count, query_count, notebook_count, total_workload_count FROM hurcy_ws_catalog.default.silver_workload_impact_dedup_ops WHERE total_workload_count > 0 ORDER BY total_workload_count DESC"
       ]
     }
   ],
   "pages": [
     {
-      "name": "pg_overview",
-      "displayName": "Duplicate Detection Overview",
+      "name": "pg_filters",
+      "displayName": "Filters",
       "layout": [
         {
           "widget": {
-            "name": "w_header",
+            "name": "filter-catalog",
+            "queries": [
+              {
+                "name": "ds_impact_catalog",
+                "query": {
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "catalog_a",
+                      "expression": "`catalog_a`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "catalog_a",
+                    "displayName": "Catalog",
+                    "queryName": "ds_impact_catalog"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Catalog"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter-schema",
+            "queries": [
+              {
+                "name": "ds_impact_schema",
+                "query": {
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "schema_a",
+                      "expression": "`schema_a`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "schema_a",
+                    "displayName": "Schema",
+                    "queryName": "ds_impact_schema"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Schema"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter-owner",
+            "queries": [
+              {
+                "name": "ds_impact_owner",
+                "query": {
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "owner_a",
+                      "expression": "`owner_a`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "owner_a",
+                    "displayName": "Owner",
+                    "queryName": "ds_impact_owner"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Owner"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS"
+    },
+    {
+      "name": "pg_overview",
+      "displayName": "Zero-Impact Table Consolidation",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
             "multilineTextboxSpec": {
               "lines": [
-                "# **Medallion Duplicate Detection**\n",
-                "---\n",
-                "\n",
-                "**Identify duplicate and near-duplicate tables across Bronze / Silver / Gold layers using schema similarity, column overlap, and lineage root analysis.**"
+                "## Zero-Impact Table Consolidation"
               ]
             }
           },
@@ -168,21 +196,37 @@
             "x": 0,
             "y": 0,
             "width": 6,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "w_total_tables",
+            "name": "subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Cross-filter by clicking any chart element. All widgets share the same dataset for interactive exploration."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-storage-savings",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "c9d0e1f2",
+                  "datasetName": "ds_impact",
                   "fields": [
                     {
-                      "name": "total_tables",
-                      "expression": "`total_tables`"
+                      "name": "sum(delete_candidate_storage_mb)",
+                      "expression": "SUM(`delete_candidate_storage_mb`)"
                     }
                   ],
                   "disaggregated": false
@@ -194,27 +238,13 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "total_tables",
-                  "format": {
-                    "type": "number-plain",
-                    "abbreviation": "none",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  },
-                  "style": {
-                    "bold": true,
-                    "color": "#2272B4",
-                    "fontSize": 32
-                  },
-                  "displayName": "Total Tables"
+                  "fieldName": "sum(delete_candidate_storage_mb)",
+                  "displayName": "MB"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Tables Scanned",
-                "showDescription": false
+                "title": "Potential Storage Savings (MB)"
               }
             }
           },
@@ -222,21 +252,21 @@
             "x": 0,
             "y": 2,
             "width": 2,
-            "height": 2
+            "height": 3
           }
         },
         {
           "widget": {
-            "name": "w_total_pairs",
+            "name": "kpi-safe-to-drop",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "a1b2c3d4",
+                  "datasetName": "ds_impact",
                   "fields": [
                     {
-                      "name": "total_pairs",
-                      "expression": "`total_pairs`"
+                      "name": "sum(is_safe_to_drop)",
+                      "expression": "SUM(`is_safe_to_drop`)"
                     }
                   ],
                   "disaggregated": false
@@ -248,27 +278,13 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "total_pairs",
-                  "format": {
-                    "type": "number-plain",
-                    "abbreviation": "none",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  },
-                  "style": {
-                    "bold": true,
-                    "color": "#FFAB00",
-                    "fontSize": 32
-                  },
-                  "displayName": "Total Pairs"
+                  "fieldName": "sum(is_safe_to_drop)",
+                  "displayName": "Safe to Drop"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Duplicate Candidate Pairs",
-                "showDescription": false
+                "title": "Safe-to-Delete Tables"
               }
             }
           },
@@ -276,21 +292,21 @@
             "x": 2,
             "y": 2,
             "width": 2,
-            "height": 2
+            "height": 3
           }
         },
         {
           "widget": {
-            "name": "w_high_count",
+            "name": "kpi-migration",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "b2c3d4e5",
+                  "datasetName": "ds_impact",
                   "fields": [
                     {
-                      "name": "high_count",
-                      "expression": "`high_count`"
+                      "name": "sum(is_migration)",
+                      "expression": "SUM(`is_migration`)"
                     }
                   ],
                   "disaggregated": false
@@ -302,27 +318,13 @@
               "widgetType": "counter",
               "encodings": {
                 "value": {
-                  "fieldName": "high_count",
-                  "format": {
-                    "type": "number-plain",
-                    "abbreviation": "none",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  },
-                  "style": {
-                    "bold": true,
-                    "color": "#FF3621",
-                    "fontSize": 32
-                  },
-                  "displayName": "High Priority"
+                  "fieldName": "sum(is_migration)",
+                  "displayName": "Requires Migration"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "HIGH - Likely Duplicates",
-                "showDescription": false
+                "title": "Tables Requiring Migration"
               }
             }
           },
@@ -330,585 +332,323 @@
             "x": 4,
             "y": 2,
             "width": 2,
-            "height": 2
+            "height": 3
           }
         },
         {
           "widget": {
-            "name": "w_rec_bar",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "d4e5f6a7",
-                  "fields": [
-                    {
-                      "name": "recommendation",
-                      "expression": "`recommendation`"
-                    },
-                    {
-                      "name": "pair_count",
-                      "expression": "`pair_count`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "recommendation",
-                  "displayName": "Recommendation",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "y": {
-                  "fieldName": "pair_count",
-                  "format": {
-                    "type": "number-plain",
-                    "abbreviation": "none",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  },
-                  "displayName": "Candidate Pairs",
-                  "scale": {
-                    "type": "quantitative"
-                  }
-                },
-                "color": {
-                  "fieldName": "recommendation",
-                  "displayName": "Recommendation",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "label": {
-                  "show": true
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Duplicate Candidates by Recommendation",
-                "showDescription": false
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 4,
-            "width": 3,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "w_score_hist",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "f2a3b4c5",
-                  "fields": [
-                    {
-                      "name": "score_bucket",
-                      "expression": "`score_bucket`"
-                    },
-                    {
-                      "name": "pair_count",
-                      "expression": "`pair_count`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "score_bucket",
-                  "displayName": "Score Range",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "y": {
-                  "fieldName": "pair_count",
-                  "format": {
-                    "type": "number-plain",
-                    "abbreviation": "none",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  },
-                  "displayName": "Pair Count",
-                  "scale": {
-                    "type": "quantitative"
-                  }
-                },
-                "label": {
-                  "show": true
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Score Distribution",
-                "showDescription": false
-              }
-            }
-          },
-          "position": {
-            "x": 3,
-            "y": 4,
-            "width": 3,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "w_top_table",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "e5f6a7b8",
-                  "fields": [
-                    {
-                      "name": "table_a",
-                      "expression": "`table_a`"
-                    },
-                    {
-                      "name": "table_b",
-                      "expression": "`table_b`"
-                    },
-                    {
-                      "name": "dup_score",
-                      "expression": "`dup_score`"
-                    },
-                    {
-                      "name": "recommendation",
-                      "expression": "`recommendation`"
-                    },
-                    {
-                      "name": "exact_schema_match",
-                      "expression": "`exact_schema_match`"
-                    },
-                    {
-                      "name": "col_name_overlap",
-                      "expression": "`col_name_overlap`"
-                    },
-                    {
-                      "name": "schema_sim",
-                      "expression": "`schema_sim`"
-                    },
-                    {
-                      "name": "lineage_root_overlap",
-                      "expression": "`lineage_root_overlap`"
-                    },
-                    {
-                      "name": "same_root_sources",
-                      "expression": "`same_root_sources`"
-                    },
-                    {
-                      "name": "owner_a",
-                      "expression": "`owner_a`"
-                    },
-                    {
-                      "name": "owner_b",
-                      "expression": "`owner_b`"
-                    },
-                    {
-                      "name": "col_count_a",
-                      "expression": "`col_count_a`"
-                    },
-                    {
-                      "name": "col_count_b",
-                      "expression": "`col_count_b`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "table_a",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 0,
-                    "title": "Table A",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_b",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 1,
-                    "title": "Table B",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "dup_score",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 2,
-                    "title": "Dup Score",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "recommendation",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 3,
-                    "title": "Recommendation",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "exact_schema_match",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 4,
-                    "title": "Exact Schema Match",
-                    "allowSearch": false,
-                    "alignContent": "center",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "col_name_overlap",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 5,
-                    "title": "Column Name Overlap",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "schema_sim",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 6,
-                    "title": "Schema Similarity",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "lineage_root_overlap",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 7,
-                    "title": "Lineage Root Overlap",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "same_root_sources",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 8,
-                    "title": "Same Root Sources",
-                    "allowSearch": false,
-                    "alignContent": "center",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "owner_a",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 9,
-                    "title": "Owner A",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "owner_b",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 10,
-                    "title": "Owner B",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "col_count_a",
-                    "numberFormat": "0",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 11,
-                    "title": "Columns A",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "col_count_b",
-                    "numberFormat": "0",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 12,
-                    "title": "Columns B",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  }
-                ]
-              },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
-              "frame": {
-                "showTitle": true,
-                "title": "Top Duplicate Candidates (sorted by score)",
-                "showDescription": false
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 10,
-            "width": 6,
-            "height": 12
-          }
-        }
-      ],
-      "pageType": "DASHBOARD"
-    },
-    {
-      "name": "pg_high_priority",
-      "displayName": "High Priority Action Items",
-      "layout": [
-        {
-          "widget": {
-            "name": "w_high_header",
+            "name": "section-decision-matrix",
             "multilineTextboxSpec": {
               "lines": [
-                "# **High Priority Duplicates**\n",
-                "---\n",
-                "\n",
-                "**Table pairs with HIGH recommendation (score >= 0.8). These are likely duplicates that require owner review for deprecation or consolidation.**"
+                "### Decision Matrix: Similarity vs Workload Impact",
+                "Bubble size represents table storage size. Click a bubble or brush a region to cross-filter all widgets below."
               ]
             }
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 5,
             "width": 6,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "w_high_table",
+            "name": "chart-decision-matrix",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "d0e1f2a3",
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "dup_score",
+                      "expression": "`dup_score`"
+                    },
+                    {
+                      "name": "workload_impact_score",
+                      "expression": "`workload_impact_score`"
+                    },
+                    {
+                      "name": "action_status",
+                      "expression": "`action_status`"
+                    },
+                    {
+                      "name": "pair_storage_mb",
+                      "expression": "`pair_storage_mb`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "dup_score",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Duplicate Score"
+                },
+                "y": {
+                  "fieldName": "workload_impact_score",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Workload Impact Score"
+                },
+                "size": {
+                  "fieldName": "pair_storage_mb",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Storage Size (MB)"
+                },
+                "color": {
+                  "fieldName": "action_status",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Action Status"
+                }
+              },
+              "colorMapping": [
+                {
+                  "key": "Safe to Drop",
+                  "color": "#3bb272"
+                },
+                {
+                  "key": "Redirect Queries First",
+                  "color": "#f2a93b"
+                },
+                {
+                  "key": "Requires Migration",
+                  "color": "#e25c5c"
+                },
+                {
+                  "key": "Review",
+                  "color": "#8c8c8c"
+                }
+              ],
+              "frame": {
+                "showTitle": true,
+                "title": "Decision Matrix: Dup Score vs Workload Impact"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "section-blast-radius",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### Blast Radius & Dependency Breakdown",
+                "Safety guardrail: reveals what will break if the filtered tables are deleted."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "bar-action-status",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "action_status",
+                      "expression": "`action_status`"
+                    },
+                    {
+                      "name": "count(table_a)",
+                      "expression": "COUNT(`table_a`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "action_status",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Action Status"
+                },
+                "y": {
+                  "fieldName": "count(table_a)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Pair Count"
+                },
+                "color": {
+                  "fieldName": "action_status",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Action Status"
+                }
+              },
+              "colorMapping": [
+                {
+                  "key": "Safe to Drop",
+                  "color": "#3bb272"
+                },
+                {
+                  "key": "Redirect Queries First",
+                  "color": "#f2a93b"
+                },
+                {
+                  "key": "Requires Migration",
+                  "color": "#e25c5c"
+                },
+                {
+                  "key": "Review",
+                  "color": "#8c8c8c"
+                }
+              ],
+              "frame": {
+                "showTitle": true,
+                "title": "Action Status Distribution"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar-blast-radius",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "action_status",
+                      "expression": "`action_status`"
+                    },
+                    {
+                      "name": "sum(job_refs)",
+                      "expression": "SUM(`job_refs`)"
+                    },
+                    {
+                      "name": "sum(pipeline_refs)",
+                      "expression": "SUM(`pipeline_refs`)"
+                    },
+                    {
+                      "name": "sum(query_refs)",
+                      "expression": "SUM(`query_refs`)"
+                    },
+                    {
+                      "name": "sum(notebook_refs)",
+                      "expression": "SUM(`notebook_refs`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "action_status",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Action Status"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "sum(job_refs)",
+                      "displayName": "Jobs"
+                    },
+                    {
+                      "fieldName": "sum(pipeline_refs)",
+                      "displayName": "DLT Pipelines"
+                    },
+                    {
+                      "fieldName": "sum(query_refs)",
+                      "displayName": "SQL Queries"
+                    },
+                    {
+                      "fieldName": "sum(notebook_refs)",
+                      "displayName": "Notebooks"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Downstream Consumers by Action Status"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "section-execution-list",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### Actionable Execution List",
+                "Final vetted execution backlog for Data Engineers. Cross-filtered from the Decision Matrix and Blast Radius widgets above."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "table-execution-list",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_impact",
                   "fields": [
                     {
                       "name": "table_a",
@@ -923,328 +663,36 @@
                       "expression": "`dup_score`"
                     },
                     {
-                      "name": "owner_a",
-                      "expression": "`owner_a`"
+                      "name": "workload_impact_score",
+                      "expression": "`workload_impact_score`"
                     },
                     {
-                      "name": "owner_b",
-                      "expression": "`owner_b`"
+                      "name": "action_status",
+                      "expression": "`action_status`"
                     },
-                    {
-                      "name": "col_count_a",
-                      "expression": "`col_count_a`"
-                    },
-                    {
-                      "name": "col_count_b",
-                      "expression": "`col_count_b`"
-                    },
-                    {
-                      "name": "exact_schema_match",
-                      "expression": "`exact_schema_match`"
-                    },
-                    {
-                      "name": "schema_sim",
-                      "expression": "`schema_sim`"
-                    },
-                    {
-                      "name": "lineage_root_overlap",
-                      "expression": "`lineage_root_overlap`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "table_a",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 0,
-                    "title": "Table A",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_b",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 1,
-                    "title": "Table B",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "dup_score",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 2,
-                    "title": "Dup Score",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "owner_a",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 3,
-                    "title": "Owner A",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "owner_b",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 4,
-                    "title": "Owner B",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "col_count_a",
-                    "numberFormat": "0",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 5,
-                    "title": "Columns A",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "col_count_b",
-                    "numberFormat": "0",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 6,
-                    "title": "Columns B",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "exact_schema_match",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 7,
-                    "title": "Exact Schema Match",
-                    "allowSearch": false,
-                    "alignContent": "center",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "schema_sim",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 8,
-                    "title": "Schema Similarity",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "lineage_root_overlap",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 9,
-                    "title": "Lineage Root Overlap",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  }
-                ]
-              },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
-              "frame": {
-                "showTitle": true,
-                "title": "High Recommendation Pairs - Action Required",
-                "showDescription": false
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 2,
-            "width": 6,
-            "height": 12
-          }
-        },
-        {
-          "widget": {
-            "name": "w_signal_bar",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "f6a7b8c9",
-                  "fields": [
                     {
                       "name": "recommendation",
                       "expression": "`recommendation`"
                     },
                     {
-                      "name": "avg_schema_similarity",
-                      "expression": "`avg_schema_similarity`"
+                      "name": "delete_candidate_storage_mb",
+                      "expression": "`delete_candidate_storage_mb`"
                     },
                     {
-                      "name": "avg_column_name_overlap",
-                      "expression": "`avg_column_name_overlap`"
+                      "name": "total_workload_a",
+                      "expression": "`total_workload_a`"
                     },
                     {
-                      "name": "avg_lineage_root_overlap",
-                      "expression": "`avg_lineage_root_overlap`"
+                      "name": "total_workload_b",
+                      "expression": "`total_workload_b`"
+                    },
+                    {
+                      "name": "suggested_delete_candidate",
+                      "expression": "`suggested_delete_candidate`"
+                    },
+                    {
+                      "name": "total_combined_impact",
+                      "expression": "`total_combined_impact`"
                     }
                   ],
                   "disaggregated": true
@@ -1252,217 +700,82 @@
               }
             ],
             "spec": {
-              "version": 1,
+              "version": 2,
               "widgetType": "table",
               "encodings": {
                 "columns": [
                   {
+                    "fieldName": "table_a",
+                    "displayName": "Source Table"
+                  },
+                  {
+                    "fieldName": "table_b",
+                    "displayName": "Duplicate Candidate"
+                  },
+                  {
+                    "fieldName": "dup_score",
+                    "displayName": "Dup Score"
+                  },
+                  {
+                    "fieldName": "workload_impact_score",
+                    "displayName": "Impact Score"
+                  },
+                  {
+                    "fieldName": "action_status",
+                    "displayName": "Action Status"
+                  },
+                  {
                     "fieldName": "recommendation",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 0,
-                    "title": "Recommendation",
-                    "allowSearch": false,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "displayName": "Recommendation"
                   },
                   {
-                    "fieldName": "avg_schema_similarity",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 1,
-                    "title": "Avg Schema Similarity",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "fieldName": "delete_candidate_storage_mb",
+                    "displayName": "Storage (MB)"
                   },
                   {
-                    "fieldName": "avg_column_name_overlap",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 2,
-                    "title": "Avg Column Name Overlap",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "fieldName": "total_workload_a",
+                    "displayName": "Workloads (A)"
                   },
                   {
-                    "fieldName": "avg_lineage_root_overlap",
-                    "numberFormat": "0.000",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "float",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 3,
-                    "title": "Avg Lineage Root Overlap",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "fieldName": "total_workload_b",
+                    "displayName": "Workloads (B)"
+                  },
+                  {
+                    "fieldName": "suggested_delete_candidate",
+                    "displayName": "Delete Candidate"
+                  },
+                  {
+                    "fieldName": "total_combined_impact",
+                    "displayName": "Combined Impact"
                   }
                 ]
               },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 10,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "Signal Breakdown by Recommendation Level",
-                "showDescription": false
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 14,
-            "width": 6,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "w_catalog_bar",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "e1f2a3b4",
-                  "fields": [
-                    {
-                      "name": "catalog_relation",
-                      "expression": "`catalog_relation`"
-                    },
-                    {
-                      "name": "pair_count",
-                      "expression": "`pair_count`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "catalog_relation",
-                  "displayName": "Catalog Relation",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "y": {
-                  "fieldName": "pair_count",
-                  "format": {
-                    "type": "number-plain",
-                    "abbreviation": "none",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 0
-                    }
-                  },
-                  "displayName": "Pair Count",
-                  "scale": {
-                    "type": "quantitative"
-                  }
-                },
-                "color": {
-                  "fieldName": "catalog_relation",
-                  "displayName": "Catalog Relation",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                },
-                "label": {
-                  "show": true
-                }
-              },
-              "frame": {
-                "showTitle": true,
-                "title": "Duplicate Pairs: Same vs Cross Catalog",
-                "showDescription": false
+                "title": "Duplicate Pairs - Full Detail"
               }
             }
           },
           "position": {
             "x": 0,
             "y": 20,
-            "width": 3,
-            "height": 6
+            "width": 6,
+            "height": 8
           }
         }
       ],
-      "pageType": "DASHBOARD"
+      "pageType": "PAGE_TYPE_CANVAS"
     },
     {
-      "name": "pg_lineage",
-      "displayName": "Lineage and Schema Details",
+      "name": "pg_workloads",
+      "displayName": "Workload References",
       "layout": [
         {
           "widget": {
-            "name": "w_lineage_header",
+            "name": "title-workloads",
             "multilineTextboxSpec": {
               "lines": [
-                "# **Lineage & Schema Analysis**\n",
-                "---\n",
-                "\n",
-                "**Explore table lineage roots and schema profiles. Tables sharing the same root upstream sources are strong duplicate candidates.**"
+                "## Workload References per Table"
               ]
             }
           },
@@ -1470,29 +783,57 @@
             "x": 0,
             "y": 0,
             "width": 6,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "w_lineage_table",
+            "name": "subtitle-workloads",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Tables with active downstream consumers (jobs, pipelines, queries, notebooks)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "table-workload-refs",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
-                  "datasetName": "b8c9d0e1",
+                  "datasetName": "ds_workload_refs",
                   "fields": [
                     {
                       "name": "table_name",
                       "expression": "`table_name`"
                     },
                     {
-                      "name": "root_upstream_tables",
-                      "expression": "`root_upstream_tables`"
+                      "name": "job_count",
+                      "expression": "`job_count`"
                     },
                     {
-                      "name": "upstream_roots_hash",
-                      "expression": "`upstream_roots_hash`"
+                      "name": "pipeline_count",
+                      "expression": "`pipeline_count`"
+                    },
+                    {
+                      "name": "query_count",
+                      "expression": "`query_count`"
+                    },
+                    {
+                      "name": "notebook_count",
+                      "expression": "`notebook_count`"
+                    },
+                    {
+                      "name": "total_workload_count",
+                      "expression": "`total_workload_count`"
                     }
                   ],
                   "disaggregated": true
@@ -1500,95 +841,39 @@
               }
             ],
             "spec": {
-              "version": 1,
+              "version": 2,
               "widgetType": "table",
               "encodings": {
                 "columns": [
                   {
                     "fieldName": "table_name",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 0,
-                    "title": "Table Name",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "displayName": "Table"
                   },
                   {
-                    "fieldName": "root_upstream_tables",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 1,
-                    "title": "Root Upstream Tables",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "fieldName": "job_count",
+                    "displayName": "Jobs"
                   },
                   {
-                    "fieldName": "upstream_roots_hash",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 2,
-                    "title": "Upstream Roots Hash",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
+                    "fieldName": "pipeline_count",
+                    "displayName": "Pipelines"
+                  },
+                  {
+                    "fieldName": "query_count",
+                    "displayName": "SQL Queries"
+                  },
+                  {
+                    "fieldName": "notebook_count",
+                    "displayName": "Notebooks"
+                  },
+                  {
+                    "fieldName": "total_workload_count",
+                    "displayName": "Total"
                   }
                 ]
               },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
               "frame": {
                 "showTitle": true,
-                "title": "Lineage Root Upstream Groups",
-                "showDescription": true,
-                "description": "Tables sharing the same upstream_roots_hash are derived from identical root sources"
+                "title": "Tables with Active Downstream Consumers"
               }
             }
           },
@@ -1596,290 +881,11 @@
             "x": 0,
             "y": 2,
             "width": 6,
-            "height": 12
-          }
-        },
-        {
-          "widget": {
-            "name": "w_schema_table",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "a7b8c9d0",
-                  "fields": [
-                    {
-                      "name": "full_table_name",
-                      "expression": "`full_table_name`"
-                    },
-                    {
-                      "name": "table_catalog",
-                      "expression": "`table_catalog`"
-                    },
-                    {
-                      "name": "table_schema",
-                      "expression": "`table_schema`"
-                    },
-                    {
-                      "name": "table_name",
-                      "expression": "`table_name`"
-                    },
-                    {
-                      "name": "column_count",
-                      "expression": "`column_count`"
-                    },
-                    {
-                      "name": "table_type",
-                      "expression": "`table_type`"
-                    },
-                    {
-                      "name": "table_owner",
-                      "expression": "`table_owner`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "full_table_name",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 0,
-                    "title": "Full Table Name",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_catalog",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 1,
-                    "title": "Catalog",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_schema",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 2,
-                    "title": "Schema",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_name",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 3,
-                    "title": "Table Name",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "column_count",
-                    "numberFormat": "0",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "integer",
-                    "displayAs": "number",
-                    "visible": true,
-                    "order": 4,
-                    "title": "Column Count",
-                    "allowSearch": false,
-                    "alignContent": "right",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_type",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 5,
-                    "title": "Table Type",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  },
-                  {
-                    "fieldName": "table_owner",
-                    "dateTimeFormat": "YYYY-MM-DD",
-                    "booleanValues": ["false", "true"],
-                    "imageUrlTemplate": "{{ @ }}",
-                    "imageTitleTemplate": "{{ @ }}",
-                    "imageWidth": "",
-                    "imageHeight": "",
-                    "linkUrlTemplate": "{{ @ }}",
-                    "linkTextTemplate": "{{ @ }}",
-                    "linkTitleTemplate": "{{ @ }}",
-                    "linkOpenInNewTab": true,
-                    "type": "string",
-                    "displayAs": "string",
-                    "visible": true,
-                    "order": 6,
-                    "title": "Owner",
-                    "allowSearch": true,
-                    "alignContent": "left",
-                    "allowHTML": false,
-                    "highlightLinks": false,
-                    "useMonospaceFont": false,
-                    "preserveWhitespace": false
-                  }
-                ]
-              },
-              "invisibleColumns": [],
-              "allowHTMLByDefault": false,
-              "itemsPerPage": 25,
-              "paginationSize": "default",
-              "condensed": true,
-              "withRowNumber": false,
-              "frame": {
-                "showTitle": true,
-                "title": "Schema Profile Summary",
-                "showDescription": false
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 14,
-            "width": 6,
-            "height": 12
+            "height": 8
           }
         }
       ],
-      "pageType": "DASHBOARD"
+      "pageType": "PAGE_TYPE_CANVAS"
     }
-  ],
-  "uiSettings": {
-    "theme": {
-      "canvasBackgroundColor": {
-        "light": "#FFFFFF",
-        "dark": "#11171C"
-      },
-      "widgetBackgroundColor": {
-        "light": "#FFFFFF",
-        "dark": "#11171C"
-      },
-      "widgetBorderColor": {
-        "light": "#FFFFFF",
-        "dark": "#11171C"
-      },
-      "fontColor": {
-        "light": "#11171C",
-        "dark": "#E8ECF0"
-      },
-      "selectionColor": {
-        "light": "#2272B4",
-        "dark": "#8ACAFF"
-      },
-      "visualizationColors": [
-        "#FF3621",
-        "#FFAB00",
-        "#00A972",
-        "#077A9D",
-        "#8BCAE7",
-        "#AB4057",
-        "#99DDB4",
-        "#FCA4A1",
-        "#919191",
-        "#BF7080"
-      ],
-      "widgetHeaderAlignment": "LEFT"
-    },
-    "genieSpace": {
-      "isEnabled": false,
-      "enablementMode": "ENABLEMENT_MODE_UNSPECIFIED"
-    },
-    "applyModeEnabled": false
-  }
+  ]
 }

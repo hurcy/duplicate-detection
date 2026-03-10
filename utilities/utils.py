@@ -35,6 +35,21 @@ def get_exclude_tables():
     return json.loads(raw)
 
 
+def get_exclude_table_prefixes():
+    """Get list of table name prefixes to exclude from metadata collection.
+
+    Reads from pipeline parameter 'pipeline.exclude_table_prefixes' which should
+    be a JSON array of prefix strings, e.g.: '["__materialization", "__apply_changes"]'
+
+    Tables whose table_name starts with any of these prefixes will be
+    excluded from bronze metadata (and consequently from all downstream layers).
+    Returns an empty list if the parameter is not set.
+    """
+    spark = SparkSession.getActiveSession()
+    raw = spark.conf.get("pipeline.exclude_table_prefixes", "[]")
+    return json.loads(raw)
+
+
 def three_part_name(catalog, schema, table):
     """Build three-part table name from columns."""
     return concat_ws(".", catalog, schema, table)

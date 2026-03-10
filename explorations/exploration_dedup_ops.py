@@ -79,3 +79,40 @@ display(
         ORDER BY dup_score DESC
     """)
 )
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC #### Workload Impact Analysis
+# MAGIC For each duplicate pair, shows how many jobs, pipelines, and queries reference each table.
+
+# COMMAND ----------
+
+display(
+    spark.sql("""
+        SELECT table_a, table_b, dup_score, workload_impact_score, action_status,
+               recommendation, total_workload_a, total_workload_b,
+               suggested_delete_candidate, total_combined_impact
+        FROM gold_dup_impact_dedup_ops
+        ORDER BY dup_score DESC, total_combined_impact DESC
+    """)
+)
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC #### Workload References per Table
+# MAGIC Summary of jobs, pipelines, and queries referencing each table.
+
+# COMMAND ----------
+
+display(
+    spark.sql("""
+        SELECT table_name, job_count, pipeline_count, query_count,
+               notebook_count, total_workload_count
+        FROM silver_workload_impact_dedup_ops
+        WHERE total_workload_count > 0
+        ORDER BY total_workload_count DESC
+        LIMIT 50
+    """)
+)
