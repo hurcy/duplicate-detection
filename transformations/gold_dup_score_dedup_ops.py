@@ -9,9 +9,10 @@ from pyspark.sql.functions import (
 # for dashboard consumption and domain owner review.
 
 # Scoring weights (configurable)
-W_SCHEMA = 0.35
-W_COL_OVERLAP = 0.25
-W_LINEAGE = 0.30
+W_SCHEMA = 0.30
+W_COL_OVERLAP = 0.20
+W_LINEAGE = 0.25
+W_SIZE = 0.15
 W_EXACT_MATCH = 0.10
 
 
@@ -21,9 +22,10 @@ def gold_dup_score_dedup_ops():
     Compute composite duplication score for each candidate pair.
 
     Score = weighted combination of:
-    - schema_sim (35%): column name + type Jaccard similarity
-    - col_name_overlap (25%): column name overlap ratio
-    - lineage_root_overlap (30%): shared upstream root sources
+    - schema_sim (30%): column name + type Jaccard similarity
+    - col_name_overlap (20%): column name overlap ratio
+    - lineage_root_overlap (25%): shared upstream root sources
+    - size_similarity (15%): table storage size ratio (min/max)
     - exact_schema_match (10%): bonus for identical schemas
 
     Output includes score, all component signals, and recommendation tier.
@@ -38,6 +40,7 @@ def gold_dup_score_dedup_ops():
                 col("schema_sim") * lit(W_SCHEMA)
                 + col("col_name_overlap") * lit(W_COL_OVERLAP)
                 + col("lineage_root_overlap") * lit(W_LINEAGE)
+                + col("size_similarity") * lit(W_SIZE)
                 + when(col("exact_schema_match"), lit(1.0)).otherwise(lit(0.0)) * lit(W_EXACT_MATCH),
                 4,
             ),
@@ -64,7 +67,10 @@ def gold_dup_score_dedup_ops():
             "col_name_overlap",
             "schema_sim",
             "lineage_root_overlap",
+            "size_similarity",
             "same_root_sources",
+            "total_size_gb_a",
+            "total_size_gb_b",
             "dup_score",
             "recommendation",
             "scored_at",

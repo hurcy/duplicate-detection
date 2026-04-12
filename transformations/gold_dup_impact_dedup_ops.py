@@ -31,7 +31,7 @@ def gold_dup_impact_dedup_ops():
     """
     dup_score = spark.read.table("gold_dup_score_dedup_ops")
     impact = spark.read.table("silver_workload_impact_dedup_ops")
-    storage = spark.read.table("hurcy_ws_catalog.default.table_storage_sizes")
+    storage = spark.read.table("bronze_table_storage_dedup_ops")
 
     # Join impact for table_a
     with_impact_a = (
@@ -78,6 +78,7 @@ def gold_dup_impact_dedup_ops():
             col("wa.schema_sim"),
             col("wa.col_name_overlap"),
             col("wa.lineage_root_overlap"),
+            col("wa.size_similarity"),
             # Impact for table_a
             col("wa.job_count_a"),
             col("wa.pipeline_count_a"),
@@ -86,6 +87,9 @@ def gold_dup_impact_dedup_ops():
             col("wa.total_workload_a"),
             col("wa.job_ids_a"),
             col("wa.pipeline_ids_a"),
+            # Table storage from delta_optimization_report
+            col("wa.total_size_gb_a"),
+            col("wa.total_size_gb_b"),
             # Impact for table_b
             coalesce(col("ib.job_count"), lit(0)).alias("job_count_b"),
             coalesce(col("ib.pipeline_count"), lit(0)).alias("pipeline_count_b"),

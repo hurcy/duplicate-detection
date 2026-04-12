@@ -1,7 +1,7 @@
 from pyspark import pipelines as dp
 from pyspark.sql.functions import (
     col, lit, when, greatest, least, concat_ws, coalesce,
-    size, array_intersect,
+    size, array_intersect, round as spark_round,
 )
 from utilities.utils import jaccard_similarity, column_name_overlap, schema_similarity, get_exclude_tables
 
@@ -49,6 +49,7 @@ def silver_dup_candidates_dedup_ops():
             col("p.column_count"),
             col("p.column_names_hash"),
             col("p.schema_signature_hash"),
+            col("p.total_size_gb"),
             col("l.root_upstreams"),
             col("l.upstream_roots_hash"),
         )
@@ -97,6 +98,19 @@ def silver_dup_candidates_dedup_ops():
                 col("a.root_upstreams").isNotNull() & col("b.root_upstreams").isNotNull(),
                 jaccard_similarity(col("a.root_upstreams"), col("b.root_upstreams")),
             ).otherwise(lit(0.0)).alias("lineage_root_overlap"),
+            # Table storage size (from delta_optimization_report)
+            col("a.total_size_gb").alias("total_size_gb_a"),
+            col("b.total_size_gb").alias("total_size_gb_b"),
+            # Size similarity: min/max ratio (0-1), 1 = identical size
+            when(
+                col("a.total_size_gb").isNotNull() & col("b.total_size_gb").isNotNull()
+                & (greatest(col("a.total_size_gb"), col("b.total_size_gb")) > 0),
+                spark_round(
+                    least(col("a.total_size_gb"), col("b.total_size_gb"))
+                    / greatest(col("a.total_size_gb"), col("b.total_size_gb")),
+                    4,
+                ),
+            ).otherwise(lit(0.0)).alias("size_similarity"),
             # Same upstream roots hash
             when(
                 col("a.upstream_roots_hash").isNotNull()

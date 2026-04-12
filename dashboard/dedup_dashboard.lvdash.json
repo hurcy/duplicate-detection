@@ -22,6 +22,8 @@
         "ROUND(schema_sim, 3) AS schema_sim, ",
         "ROUND(col_name_overlap, 3) AS col_name_overlap, ",
         "ROUND(lineage_root_overlap, 3) AS lineage_root_overlap, ",
+        "ROUND(size_similarity, 3) AS size_similarity, ",
+        "total_size_gb_a, total_size_gb_b, ",
         "size_bytes_a, size_bytes_b, ",
         "pair_storage_bytes, ",
         "delete_candidate_storage_bytes, ",
@@ -217,6 +219,28 @@
         },
         {
           "widget": {
+            "name": "scoring-methodology",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**dup_score** = schema_sim \u00d7 0.30 + col_name_overlap \u00d7 0.20 + lineage_root_overlap \u00d7 0.25 + size_similarity \u00d7 0.15 + exact_schema_match \u00d7 0.10",
+                "",
+                "",
+                "schema_sim **(30%)** Column name+type Jaccard similarity \u00b7 col_name_overlap **(20%)** Column name overlap \u00b7 lineage_root_overlap **(25%)** Shared upstream roots \u00b7 size_similarity **(15%)** Storage size ratio \u00b7 exact_schema_match **(10%)** Identical schema bonus",
+                "",
+                "",
+                "**HIGH** dup_score \u2265 0.8 \u2192 Consolidation candidate \u00b7 **MEDIUM** 0.5 \u2264 dup_score < 0.8 \u2192 Domain owner review \u00b7 **LOW** dup_score < 0.5 \u2192 Informational overlap"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
             "name": "kpi-storage-savings",
             "queries": [
               {
@@ -250,7 +274,7 @@
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 5,
             "width": 2,
             "height": 3
           }
@@ -290,7 +314,7 @@
           },
           "position": {
             "x": 2,
-            "y": 2,
+            "y": 5,
             "width": 2,
             "height": 3
           }
@@ -330,7 +354,7 @@
           },
           "position": {
             "x": 4,
-            "y": 2,
+            "y": 5,
             "width": 2,
             "height": 3
           }
@@ -347,7 +371,7 @@
           },
           "position": {
             "x": 0,
-            "y": 5,
+            "y": 8,
             "width": 6,
             "height": 1
           }
@@ -441,7 +465,7 @@
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 9,
             "width": 6,
             "height": 6
           }
@@ -458,7 +482,7 @@
           },
           "position": {
             "x": 0,
-            "y": 12,
+            "y": 15,
             "width": 6,
             "height": 1
           }
@@ -537,7 +561,7 @@
           },
           "position": {
             "x": 0,
-            "y": 13,
+            "y": 16,
             "width": 3,
             "height": 6
           }
@@ -619,7 +643,7 @@
           },
           "position": {
             "x": 3,
-            "y": 13,
+            "y": 16,
             "width": 3,
             "height": 6
           }
@@ -636,7 +660,7 @@
           },
           "position": {
             "x": 0,
-            "y": 19,
+            "y": 22,
             "width": 6,
             "height": 1
           }
@@ -673,6 +697,14 @@
                     {
                       "name": "recommendation",
                       "expression": "`recommendation`"
+                    },
+                    {
+                      "name": "total_size_gb_a",
+                      "expression": "`total_size_gb_a`"
+                    },
+                    {
+                      "name": "total_size_gb_b",
+                      "expression": "`total_size_gb_b`"
                     },
                     {
                       "name": "delete_candidate_storage_mb",
@@ -729,6 +761,14 @@
                     "displayName": "Recommendation"
                   },
                   {
+                    "fieldName": "total_size_gb_a",
+                    "displayName": "Size GB (A)"
+                  },
+                  {
+                    "fieldName": "total_size_gb_b",
+                    "displayName": "Size GB (B)"
+                  },
+                  {
                     "fieldName": "delete_candidate_storage_mb",
                     "displayName": "Storage (MB)"
                   },
@@ -758,7 +798,7 @@
           },
           "position": {
             "x": 0,
-            "y": 20,
+            "y": 23,
             "width": 6,
             "height": 8
           }

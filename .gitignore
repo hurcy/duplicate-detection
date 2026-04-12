@@ -1,4 +1,35 @@
+# Project-specific
 pipeline.yaml
+demo_dedup_dashboard.yaml
 doc
 .claude
 sample_sdp
+recordings
+record_dashboard.js
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Node
+node_modules/
+package.json
+package-lock.json
+
+# Environment / Secrets
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.swp
